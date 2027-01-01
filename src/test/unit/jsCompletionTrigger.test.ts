@@ -1,10 +1,14 @@
 import * as assert from 'assert';
 import * as ts from 'typescript';
+import * as vscode from 'vscode';
+import { JsCompletionProvider } from '../../js/jsCompletionProvider';
 import {
     disposeJsLanguageService,
     getJsLanguageService,
     isTsTriggerCharacter,
 } from '../../js/jsUtils';
+import { disposeAnalysisWorkers } from '../../workers/analysisClient';
+import { fakeDocument } from './_helpers';
 
 // Typing '(' in a <script> block halted the Extension Development Host.
 //
@@ -16,7 +20,7 @@ import {
 // on that line, and outside one the throw was swallowed by the service wrapper,
 // silently costing the completion list.
 //
-// These tests hook Debug.assertNever rather than Debug.fail: assertNever reaches
+// These tests hook Debug.assertNever as well as Debug.fail: assertNever reaches
 // fail through the module's own local binding, which a hook on the exported
 // Debug.fail cannot intercept.
 
@@ -24,15 +28,23 @@ const VS_CODE_TRIGGERS = ['.', '('];
 
 interface Trip { char: string; detail: string; }
 
-/** Records every assertNever the language service reaches, and keeps throwing. */
-function recordAssertNever(trips: Trip[], char: string): () => void {
+/** Records every assertion the language service trips, and keeps throwing. */
+function recordAssertions(trips: Trip[], char: string): () => void {
     const debug = (ts as any).Debug;
-    const original = debug.assertNever;
+    const { assertNever, fail, assert: assertTrue } = debug;
     debug.assertNever = function (member: unknown, ...rest: unknown[]) {
         trips.push({ char, detail: JSON.stringify(member) });
-        return original.call(this, member, ...rest);
+        return assertNever.call(this, member, ...rest);
     };
-    return () => { debug.assertNever = original; };
+    debug.fail = function (message: unknown, ...rest: unknown[]) {
+        trips.push({ char, detail: String(message) });
+        return fail.call(this, message, ...rest);
+    };
+    debug.assert = function (condition: unknown, ...rest: unknown[]) {
+        if (!condition) { trips.push({ char, detail: String(rest[0]) }); }
+        return assertTrue.call(this, condition, ...rest);
+    };
+    return () => { Object.assign(debug, { assertNever, fail, assert: assertTrue }); };
 }
 
 /** Asks for completions at the end of `marker`, as the provider would. */
@@ -44,7 +56,7 @@ function completionsAfter(script: string, marker: string, trigger: string | unde
     return svc.getCompletions(caret, trigger);
 }
 
-after(() => { disposeJsLanguageService(); });
+after(() => { disposeJsLanguageService(); disposeAnalysisWorkers(); });
 
 describe('A VS Code trigger character never trips a TypeScript assertion', () => {
     // Each is a place a '(' is genuinely typed in a Classic ASP page.
@@ -55,24 +67,28 @@ describe('A VS Code trigger character never trips a TypeScript assertion', () =>
         ['document.getElementById(',        'getElementById('],
         ['if (x) { foo(',                   'foo('],
         ['window.attachEvent("onload", (',  '", ('],
+        ['function foo(',                   'foo('],
+        ['function o() { function(',        '{ function('],
+        ['var x = (',                       '= ('],
+        ['function',                        'function'],
     ];
 
     for (const [script, marker] of SCRIPTS) {
-        for (const trigger of VS_CODE_TRIGGERS) {
-            it(`survives ${JSON.stringify(trigger)} after ${JSON.stringify(script)}`, () => {
-                const trips: Trip[] = [];
-                const restore = recordAssertNever(trips, trigger);
+        it(`survives ${VS_CODE_TRIGGERS.join(' and ')} after ${JSON.stringify(script)}`, () => {
+            const trips: Trip[] = [];
+            for (const trigger of VS_CODE_TRIGGERS) {
+                const restore = recordAssertions(trips, trigger);
                 try {
                     completionsAfter(script, marker, trigger);
                 } finally {
                     restore();
                 }
-                assert.deepStrictEqual(
-                    trips, [],
-                    `TypeScript rejected the trigger character: ${JSON.stringify(trips)}`,
-                );
-            });
-        }
+            }
+            assert.deepStrictEqual(
+                trips, [],
+                `TypeScript rejected the trigger character: ${JSON.stringify(trips)}`,
+            );
+        });
     }
 
     it('still offers a list after a call paren, rather than losing it to a throw', () => {
@@ -94,22 +110,12 @@ describe('A VS Code trigger character never trips a TypeScript assertion', () =>
 });
 
 describe('isTsTriggerCharacter matches TypeScript CompletionsTriggerCharacter', () => {
-    for (const ch of ['.', '"', "'", '`', '/', '@', '<', '#', ' ']) {
-        it(`accepts ${JSON.stringify(ch)}`, () => {
-            assert.strictEqual(isTsTriggerCharacter(ch), true);
-        });
-    }
-
-    // '(' is registered by this extension; '[' and ',' are the neighbouring
-    // characters most likely to be added to that registration later.
-    for (const ch of ['(', '[', ',', ')', '=', 'a', '']) {
-        it(`rejects ${JSON.stringify(ch)}`, () => {
-            assert.strictEqual(isTsTriggerCharacter(ch), false);
-        });
-    }
-
-    it('rejects undefined', () => {
-        assert.strictEqual(isTsTriggerCharacter(undefined), false);
+    it('accepts exactly the characters TypeScript does', () => {
+        const accepted = ['.', '"', "'", '`', '/', '@', '<', '#', ' '];
+        // '(' is registered by this extension; '[' and ',' are the neighbouring
+        // characters most likely to be added to that registration later.
+        const rejected = ['(', '[', ',', ')', '=', 'a', '', undefined];
+        assert.deepStrictEqual([...accepted, ...rejected].filter(isTsTriggerCharacter), accepted);
     });
 });
 
@@ -144,14 +150,15 @@ describe('An unnamed function does not reach the suggest widget', () => {
         assert.ok(!hasNamelessEntry('var x = 1;', '<script>'));
     });
 
-    it('is dropped by the same rule that hides the projection variables', () => {
-        // The provider's filter, applied to the entry names it would receive.
-        const offerable = (name: string) =>
-            !name.startsWith('_asp_') && name !== '_asp' && name !== '';
-
-        assert.strictEqual(offerable(''), false, 'a nameless entry must not be offered');
-        assert.strictEqual(offerable('_asp'), false);
-        assert.strictEqual(offerable('_asp_x'), false);
-        assert.strictEqual(offerable('addRow'), true);
+    it('is dropped by the provider, and so are the stand-ins for ASP blocks', async () => {
+        const page = '<script>\nvar id = <%= userId %>;\nfunction addRow() {}\n\nfunction\n</script>\n';
+        const document = fakeDocument(page);
+        const list = await new JsCompletionProvider().provideCompletionItems(
+            document, document.positionAt(page.indexOf('\n\nfunction') + 1),
+            new vscode.CancellationTokenSource().token, { triggerKind: 0 } as vscode.CompletionContext,
+        );
+        const labels = (list?.items ?? []).map(item => item.label as string);
+        assert.ok(labels.includes('addRow'), 'the page\'s own function should be offered');
+        assert.deepStrictEqual(labels.filter(label => label === '' || label.startsWith('_asp')), []);
     });
 });

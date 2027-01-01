@@ -1,20 +1,16 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { typeText } from './_typing';
+import { sleep } from './_wait';
 
 // In a .html file VS Code explains a tag or attribute on hover, offers the
 // values an attribute takes, and can edit a tag pair together. A page had none
 // of it; it now runs the same HTML language service over the page's markup.
 
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 async function open(content: string): Promise<vscode.TextDocument> {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     const doc = await vscode.workspace.openTextDocument({ language: 'asp', content });
     await vscode.window.showTextDocument(doc);
-    await sleep(300);
     return doc;
 }
 
@@ -75,7 +71,7 @@ suite('Linked editing of a tag pair (integration)', () => {
     async function typeLinked(content: string, position: vscode.Position): Promise<string> {
         const doc = await open(content);
         const editor = vscode.window.activeTextEditor!;
-        await sleep(1000);
+        await sleep(500);
         editor.selection = new vscode.Selection(position, position);
         await sleep(1000); // VS Code asks for the linked ranges a moment after the caret moves
         await typeText('x');

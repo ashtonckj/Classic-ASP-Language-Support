@@ -1,9 +1,6 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
+import { sleep } from './_wait';
 
 /** Polls until `find` returns something, or gives up. */
 async function waitFor<T>(find: () => T | undefined, timeoutMs = 10000): Promise<T | undefined> {

@@ -1,10 +1,7 @@
 import * as assert from 'assert';
 import * as os from 'os';
 import * as vscode from 'vscode';
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
+import { sleep } from './_wait';
 
 const dir = vscode.Uri.file(os.tmpdir());
 

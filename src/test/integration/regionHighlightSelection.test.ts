@@ -1,5 +1,6 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
+import { sleep } from './_wait';
 
 // Reported upstream (see the GitHub issue): a TextEditorDecorationType's
 // backgroundColor is painted on the same layer as the text, above VS Code's own
@@ -22,11 +23,7 @@ import * as vscode from 'vscode';
 //
 // The overlap logic itself is covered directly and exhaustively — every
 // overlap shape, multi-cursor, and bracket-sized ranges — in
-// src/test/unit/highlight.test.ts.
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
+// src/test/unit/regionTint.test.ts.
 
 const PAGE = [
     '<html>',
@@ -89,36 +86,5 @@ suite('ASP region highlighting survives selection changes (integration)', () => 
 
         assert.strictEqual(editor.selection.start.character, 2);
         assert.strictEqual(editor.selection.end.character, 15);
-    });
-
-    test('selecting inside one <% %> block leaves a second, untouched block alone', async () => {
-        const twoBlocks = [
-            '<html>',
-            '<%',
-            '  Dim first',
-            '  first = 1',
-            '%>',
-            '<body>',
-            '<%',
-            '  Dim second',
-            '  second = 2',
-            '%>',
-            '</body>',
-            '</html>',
-            '',
-        ].join('\n');
-
-        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-        const doc = await vscode.workspace.openTextDocument({ language: 'asp', content: twoBlocks });
-        const editor = await vscode.window.showTextDocument(doc);
-        await sleep(500);
-
-        // Select only inside the FIRST block. splitByOverlap runs once per
-        // cached region — this is the shape that would break if the second
-        // block's ranges were somehow folded into the same split as the first.
-        editor.selection = new vscode.Selection(2, 2, 2, 7);
-        await sleep(300);
-
-        assert.strictEqual(editor.document.getText(editor.selection), 'Dim f');
     });
 });

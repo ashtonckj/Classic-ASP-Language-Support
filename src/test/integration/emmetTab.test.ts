@@ -2,6 +2,7 @@ import * as assert from 'assert';
 import * as vscode from 'vscode';
 import * as os from 'os';
 import { typeText } from './_typing';
+import { sleep, waitFor } from './_wait';
 
 // Close what the test opened. Each test here opens a document and never closed
 // it, so across a full run the editors accumulated -- by the time the later
@@ -35,10 +36,6 @@ teardown(async () => {
 //   * with the setting on, every word is a candidate — VS Code's own behaviour —
 //     which is what makes bare CSS abbreviations like `m10` work.
 
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 // Every document here is a REAL .asp file on disk, not an untitled buffer.
 // The two are not interchangeable in this extension — the ASP rename provider
 // resolves a name's scope through a file's #include closure and gets nothing
@@ -68,7 +65,7 @@ async function openAspFile(content: string): Promise<vscode.TextEditor> {
     await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
     const doc = await vscode.workspace.openTextDocument(await writeAspFile(content));
     const editor = await vscode.window.showTextDocument(doc);
-    await sleep(500);
+    await sleep(50);
     return editor;
 }
 
@@ -80,18 +77,29 @@ async function pressTab(content: string, line: number, column?: number): Promise
 
     // What the Tab key is actually bound to for this language.
     await vscode.commands.executeCommand('classicAsp.insertTab');
-    for (let waited = 0; waited < 2000; waited += 50) {
-        if (editor.document.getText() !== content) { break; }
-        await sleep(50);
-    }
+    await waitFor(() => editor.document.getText() !== content, 2000);
+    await sleep(100); // a second edit, such as a stray indent, would follow at once
     return editor.document.getText();
+}
+
+/** Opens the suggestions and accepts the selected one, until the text changes. */
+async function acceptSuggestion(editor: vscode.TextEditor): Promise<void> {
+    const before = editor.document.getText();
+    const accepted = await waitFor(async () => {
+        await vscode.commands.executeCommand('editor.action.triggerSuggest');
+        await sleep(300);
+        await vscode.commands.executeCommand('acceptSelectedSuggestion');
+        return waitFor(() => editor.document.getText() !== before, 300);
+    });
+    assert.ok(accepted, `no suggestion was accepted; the page is still:\n${before}`);
+    await sleep(100);
 }
 
 const emmet = () => vscode.workspace.getConfiguration('emmet');
 
 async function setTriggerOnTab(value: boolean | undefined): Promise<void> {
     await emmet().update('triggerExpansionOnTab', value, vscode.ConfigurationTarget.Global);
-    await sleep(300);
+    await sleep(100);
 }
 
 suite('Emmet abbreviations need no setting at all (integration)', () => {
@@ -107,9 +115,6 @@ suite('Emmet abbreviations need no setting at all (integration)', () => {
     // The suggest-widget route: Emmet contributes the expansion as a completion
     // item, and Tab or Enter accepts it. This is what a .html file does, and it
     // is why `emmet.triggerExpansionOnTab` is not required for any of this.
-    // The suggest-widget route: Emmet contributes the expansion as a completion
-    // item, and Tab or Enter accepts it. This is what a .html file does, and it
-    // is why `emmet.triggerExpansionOnTab` is not required for any of this.
     test('the abbreviation is offered as a completion while typing', async () => {
         const editor = await openAspFile(
             ['<html>', '<body>', '', '</body>', '</html>', ''].join('\n'),
@@ -120,8 +125,6 @@ suite('Emmet abbreviations need no setting at all (integration)', () => {
             await typeText(ch);
             await sleep(40);
         }
-        await sleep(400);
-
         const list = await vscode.commands.executeCommand<vscode.CompletionList>(
             'vscode.executeCompletionItemProvider', doc.uri, editor.selection.active,
         );
@@ -148,12 +151,7 @@ suite('Emmet abbreviations need no setting at all (integration)', () => {
             await typeText(ch);
             await sleep(40);
         }
-        await sleep(600);
-
-        await vscode.commands.executeCommand('editor.action.triggerSuggest');
-        await sleep(800);
-        await vscode.commands.executeCommand('acceptSelectedSuggestion');
-        await sleep(500);
+        await acceptSuggestion(editor);
 
         const out = editor.document.getText();
         assert.ok(!out.includes('ul>li*3'), `the abbreviation should be gone; got:\n${out}`);
@@ -183,18 +181,12 @@ suite('Emmet expands on Tab without the global setting (integration)', () => {
 
     suiteTeardown(async () => { await setTriggerOnTab(previous); });
 
-    test('a nested abbreviation with a repeat expands', async () => {
-        const out = await pressTab('<html>\n<body>\nul>li*3\n</body>\n</html>\n', 2);
-        assert.ok(!out.includes('ul>li*3'), `the abbreviation should be gone; got:\n${out}`);
-        assert.strictEqual((out.match(/<li>/g) ?? []).length, 3, `expected three <li>; got:\n${out}`);
-    });
-
     // The expansion has to be the ONLY thing the keystroke does. Emmet expands
     // through `insertSnippet`, which leaves the caret in the first element, so a
     // Tab that also falls through to the native `tab` command drops an indent
     // right there — `<li>    </li>`. Counting the tags does not catch that; only
     // comparing the whole expansion does.
-    test('an expansion leaves no stray indent at the caret', async () => {
+    test('a nested abbreviation with a repeat expands, and leaves no stray indent at the caret', async () => {
         const out = await pressTab('<html>\n<body>\nul>li*3\n</body>\n</html>\n', 2);
         assert.strictEqual(
             out,
@@ -305,12 +297,7 @@ suite('Emmet expands on Tab without the global setting (integration)', () => {
             await typeText(ch);
             await sleep(40);
         }
-        await sleep(500);
-
-        await vscode.commands.executeCommand('editor.action.triggerSuggest');
-        await sleep(800);
-        await vscode.commands.executeCommand('acceptSelectedSuggestion');
-        await sleep(500);
+        await acceptSuggestion(editor);
 
         const out = editor.document.getText();
         assert.ok(!/<Response/.test(out), `VBScript became markup; got:\n${out}`);

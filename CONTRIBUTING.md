@@ -71,9 +71,14 @@ reload the Extension Development Host with `Ctrl+Shift+P → Developer: Reload W
 
 ```bash
 npm run test:unit         # compile, then the unit tests (fast, vscode stubbed)
-npm run test:integration  # compile, then the tests in a real VS Code window
+npm run test:integration  # compile, then the tests in real VS Code windows
 npm run lint
 ```
+
+Both suites run in parallel: the unit tests on four processes, the integration
+tests in two VS Code windows (one on a small machine). `.only` needs
+`npx mocha --no-parallel`; `npx vscode-test --run out/test/integration/<file>.js`
+runs one integration file in one window.
 
 Please make sure the unit tests and the linter pass before submitting a PR, and
 run the integration tests when you change key handling, commands or how a

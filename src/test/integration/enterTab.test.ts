@@ -1,5 +1,6 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
+import { sleep } from './_wait';
 
 // Close what the test opened. Each test here opens a document and never closed
 // it, so across a full run the editors accumulated -- by the time the later
@@ -14,10 +15,6 @@ teardown(async () => {
 // Integration tests: drive the REAL Enter/Tab keybinding commands inside the
 // Extension Host and assert the resulting buffer. These catch the class of bug
 // the unit harness can't — the handlers only misbehave with a live editor.
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 async function openAsp(content: string): Promise<vscode.TextEditor> {
     const doc = await vscode.workspace.openTextDocument({ language: 'asp', content });

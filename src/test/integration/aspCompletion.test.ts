@@ -1,15 +1,10 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 async function completionsAtEndOf(content: string, line: number): Promise<vscode.CompletionItem[]> {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     const doc = await vscode.workspace.openTextDocument({ language: 'asp', content });
     const editor = await vscode.window.showTextDocument(doc);
-    await sleep(500);
     const position = new vscode.Position(line, editor.document.lineAt(line).text.length);
     const list = await vscode.commands.executeCommand<vscode.CompletionList>(
         'vscode.executeCompletionItemProvider', doc.uri, position,

@@ -12,10 +12,6 @@ import * as os from 'os';
 // These run in a real Extension Host because provider coexistence is the thing
 // under test, and only VS Code decides how several providers are combined.
 
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 const PAGE = [
     '<%@ Language="VBScript" %>',   // 0
     '<%',                           // 1
@@ -58,7 +54,6 @@ async function openPage(): Promise<vscode.TextDocument> {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     const doc = await vscode.workspace.openTextDocument(pageUri);
     await vscode.window.showTextDocument(doc);
-    await sleep(500);
     return doc;
 }
 

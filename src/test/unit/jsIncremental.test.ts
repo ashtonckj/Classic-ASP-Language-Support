@@ -72,7 +72,12 @@ describe('JsLanguageService — an incremental parse gives the tree a fresh one 
     this.timeout(60_000);
 
     it('after each of 400 random edits, and after switching pages', () => {
-        const service = new JsLanguageService();
+        // The two calls TypeScript's document registry makes for a service, by
+        // themselves: a whole program per edit took 12 seconds, and the
+        // tree is the same. The test below goes through the service itself.
+        let snapshot = new TextSnapshot(SCRIPT);
+        let incremental = ts.createLanguageServiceSourceFile(
+            VIRTUAL_FILENAME, snapshot, ts.ScriptTarget.ES2022, '0', true, ts.ScriptKind.JS);
         const next = random(7);
         let text = SCRIPT;
 
@@ -87,9 +92,10 @@ describe('JsLanguageService — an incremental parse gives the tree a fresh one 
                 text = text.slice(0, at) + inserted + text.slice(at + removed);
             }
 
-            service.updateContent(text);
-            const program = service.getProgram()!;
-            const incremental = program.getSourceFile(VIRTUAL_FILENAME)!;
+            const edited = new TextSnapshot(text);
+            incremental = ts.updateLanguageServiceSourceFile(
+                incremental, edited, String(step + 1), edited.getChangeRange(snapshot));
+            snapshot = edited;
             const fresh = ts.createSourceFile(VIRTUAL_FILENAME, text, incremental.languageVersion, true, ts.ScriptKind.JS);
 
             assert.strictEqual(incremental.text, text, `step ${step}: the service holds another text`);
@@ -98,6 +104,18 @@ describe('JsLanguageService — an incremental parse gives the tree a fresh one 
                 errors(parseErrors(incremental)), errors(parseErrors(fresh)),
                 `step ${step}: the syntax errors differ`,
             );
+        }
+    });
+
+    it('holds through the service too, edit by edit', () => {
+        const service = new JsLanguageService();
+        for (const text of [SCRIPT, SCRIPT.replace('count = 0;', 'count = `0;'), SCRIPT.replace('{', ''), 'var other = 1;', SCRIPT]) {
+            service.updateContent(text);
+            const held = service.getProgram()!.getSourceFile(VIRTUAL_FILENAME)!;
+            const fresh = ts.createSourceFile(VIRTUAL_FILENAME, text, held.languageVersion, true, ts.ScriptKind.JS);
+            assert.strictEqual(held.text, text);
+            assert.deepStrictEqual(shape(held), shape(fresh));
+            assert.deepStrictEqual(errors(parseErrors(held)), errors(parseErrors(fresh)));
         }
     });
 

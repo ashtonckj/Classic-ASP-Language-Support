@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import * as os from 'os';
+import { sleep } from './_wait';
 
 // classicAsp.defaultIncludes: files that many real Classic ASP apps only
 // pull in through a shared bootstrap/layout page — never through the module
@@ -10,10 +11,6 @@ import * as os from 'os';
 // The library file and the module both live in the SAME temp directory and
 // carry no #include of each other, so any resolution here can only be coming
 // from the defaultIncludes setting, not from the ordinary #include chain.
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 const LIBRARY = [
     '<%',
@@ -62,7 +59,6 @@ suite('classicAsp.defaultIncludes (integration)', () => {
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
         const doc = await vscode.workspace.openTextDocument(moduleUri);
         await vscode.window.showTextDocument(doc);
-        await sleep(300);
         return doc;
     }
 

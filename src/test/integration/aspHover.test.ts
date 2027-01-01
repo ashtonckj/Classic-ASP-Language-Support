@@ -5,15 +5,10 @@ import * as vscode from 'vscode';
 // variable of the same name, and `obj.total` showed the variable `total`. It now
 // asks the parser which declaration the name means.
 
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 async function hoverTextAt(content: string, line: number, word: string): Promise<string> {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     const doc = await vscode.workspace.openTextDocument({ language: 'asp', content });
     await vscode.window.showTextDocument(doc);
-    await sleep(300);
     const character = doc.lineAt(line).text.indexOf(word) + 1;
     const hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
         'vscode.executeHoverProvider', doc.uri, new vscode.Position(line, character),

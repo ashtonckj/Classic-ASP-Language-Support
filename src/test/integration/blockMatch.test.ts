@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import * as os from 'os';
+import { sleep } from './_wait';
 
 // The matching-keyword highlight: put the caret on a VBScript block keyword and
 // its partner lights up, the way VS Code lights up a matching `{ }` pair.
@@ -15,10 +16,6 @@ import * as os from 'os';
 // this decoration is driven from every selection change, which fires
 // continuously while dragging and once per character while typing, so the
 // update path must stay cheap and must never throw.
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 const PAGE = [
     '<%',              // 0

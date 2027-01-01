@@ -61,16 +61,11 @@ describe('ASP intrinsic objects — coverage', () => {
         );
     });
 
-    for (const [object, member] of MUST_EXIST) {
-        it(`knows ${object}.${member}`, () => {
-            const def = ASP_OBJECTS.find(o => o.name === object);
-            assert.ok(def, `${object} is missing`);
-            assert.ok(
-                def.members.some(m => m.name === member),
-                `${object}.${member} is missing`,
-            );
-        });
-    }
+    it('knows every member a page commonly uses', () => {
+        const missing = MUST_EXIST.filter(([object, member]) =>
+            !ASP_OBJECTS.find(o => o.name === object)?.members.some(m => m.name === member));
+        assert.deepStrictEqual(missing, []);
+    });
 });
 
 describe('ASP intrinsic objects — the data holds together', () => {

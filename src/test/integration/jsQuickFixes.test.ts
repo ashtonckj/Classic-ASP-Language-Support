@@ -1,5 +1,6 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
+import { sleep } from './_wait';
 
 // The unit tests hand the provider a diagnostic directly. This drives the whole
 // chain instead: the diagnostics provider notices the misspelling (debounced
@@ -12,10 +13,6 @@ import * as vscode from 'vscode';
 // it — but `vscode.executeCodeActionProvider` does not round-trip that field, so
 // an assertion on it here would fail for a reason that has nothing to do with
 // the provider.
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 const PAGE = [
     '<html>',

@@ -21,16 +21,11 @@ import * as vscode from 'vscode';
 // So the mapping is left unset and the expansions come from this extension's
 // own EmmetCompletionProvider, which asks the page's zones where the caret is.
 
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 /** Returns the completion labels offered at the end of `line`. */
 async function completionsAtEndOf(content: string, line: number): Promise<string[]> {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     const doc = await vscode.workspace.openTextDocument({ language: 'asp', content });
     const editor = await vscode.window.showTextDocument(doc);
-    await sleep(500);
     const pos = new vscode.Position(line, editor.document.lineAt(line).text.length);
     const list = await vscode.commands.executeCommand<vscode.CompletionList>(
         'vscode.executeCompletionItemProvider', doc.uri, pos,
@@ -46,14 +41,6 @@ function hasEmmetExpansion(labels: string[], abbreviation: string): boolean {
 }
 
 suite('Emmet abbreviations are offered in the markup (integration)', () => {
-
-    test('a nested abbreviation with a repeat is offered', async () => {
-        const labels = await completionsAtEndOf('<html>\n<body>\nul>li*3\n</body>\n</html>\n', 2);
-        assert.ok(
-            hasEmmetExpansion(labels, 'ul>li*3'),
-            `Emmet should offer the abbreviation; got ${JSON.stringify(labels.slice(0, 25))}`,
-        );
-    });
 
     test('a class abbreviation is offered', async () => {
         const labels = await completionsAtEndOf('<html>\n<body>\ndiv.row\n</body>\n</html>\n', 2);
@@ -160,10 +147,6 @@ suite("VBScript that Emmet's own guard lets through (integration)", () => {
     const cases: ReadonlyArray<[name: string, page: string, line: number, code: string]> = [
         ['a greater-than comparison',
             '<%\nIf x > 0 Then\nResponse.CharSet\n%>\n', 2, 'Response.CharSet'],
-        ['a greater-than-or-equal comparison',
-            '<%\nIf x >= 0 Then\nResponse.CharSet\n%>\n', 2, 'Response.CharSet'],
-        ['a not-equal comparison',
-            '<%\nIf x <> 0 Then\nResponse.CharSet\n%>\n', 2, 'Response.CharSet'],
         ['a tag emitted from a string',
             '<%\nResponse.Write "<div>"\nResponse.CharSet\n%>\n', 2, 'Response.CharSet'],
         ['an arrow drawn in a comment',

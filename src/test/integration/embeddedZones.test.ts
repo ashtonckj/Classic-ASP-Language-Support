@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { typeText } from './_typing';
+import { sleep, waitFor } from './_wait';
 
 // Close what the test opened. Each test here opens a document and never closed
 // it, so across a full run the editors accumulated -- by the time the later
@@ -21,10 +22,6 @@ teardown(async () => {
 // Two keys were wrong that way, which is why Ctrl+/ on a line of HTML inserted a
 // VBScript apostrophe. These tests pin the behaviour a Classic ASP author should
 // get, per zone, so a future grammar change that renames a scope fails here.
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 const LINES = [
     '<%@ Language="VBScript" %>',   // 0
@@ -51,11 +48,9 @@ async function openAsp(content = DOC): Promise<vscode.TextEditor> {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     const doc = await vscode.workspace.openTextDocument({ language: 'asp', content });
     const editor = await vscode.window.showTextDocument(doc);
-    // The comment commands read the language of the token under the caret, and a
-    // just-opened document has not been tokenized yet — without this the whole
-    // file still reports the document's own language and every zone looks the
-    // same. A real editing session is always past this point.
-    await sleep(500);
+    // The comment commands read the language of the token under the caret, so
+    // the page has to be tokenized first; suiteSetup has loaded the grammar.
+    await sleep(100);
     return editor;
 }
 
@@ -70,11 +65,7 @@ async function openAsp(content = DOC): Promise<vscode.TextEditor> {
 async function lineSettles(
     document: vscode.TextDocument, line: number, before: string,
 ): Promise<string> {
-    for (let waited = 0; waited < 2000; waited += 50) {
-        const now = document.lineAt(line).text;
-        if (now !== before) { return now; }
-        await sleep(50);
-    }
+    await waitFor(() => document.lineAt(line).text !== before, 2000);
     return document.lineAt(line).text;
 }
 
@@ -115,6 +106,9 @@ suite('Comment toggling follows the zone under the caret (integration)', () => {
             const doc = await vscode.workspace.openTextDocument({ language, content: '' });
             await vscode.window.showTextDocument(doc);
         }
+        // The grammar loads with the first page; the <style> zone is ready last.
+        assert.ok(await waitFor(async () => (await afterCommand(8, 'editor.action.commentLine')).includes('/*'), 15000),
+            'the page was never tokenized');
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     });
 
