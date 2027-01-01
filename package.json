@@ -597,7 +597,7 @@
         "lint": "eslint src",
         "test": "mocha",
         "test:unit": "npm run compile && mocha",
-        "test:integration": "npm run compile && vscode-test"
+        "test:integration": "npm run compile && node scripts/run-integration.mjs"
     },
     "dependencies": {
         "@vscode/emmet-helper": "^2.11.0",

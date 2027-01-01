@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { typeText } from './_typing';
+import { sleep, waitFor } from './_wait';
 
 // Typing a single quote has to follow the zone under the caret: in VBScript `'`
 // starts a comment and must never be doubled, while in the markup, <style> and
@@ -22,10 +23,6 @@ import { typeText } from './_typing';
 teardown(async () => {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
 });
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 /** Where `|` marks the carets in `marked`, and the text without them. */
 function parseCarets(marked: string): { text: string; carets: vscode.Position[] } {
@@ -58,11 +55,14 @@ function markCarets(editor: vscode.TextEditor): string {
     }).join('\n');
 }
 
-/** Waits until the document has stopped changing — the closing quote lands a moment after the key. */
-async function settled(document: vscode.TextDocument, from: number): Promise<void> {
-    for (let waited = 0; document.version === from && waited < 1000; waited += 20) { await sleep(20); }
+/**
+ * Waits until the document has stopped changing for `quietMs`. In VBScript the
+ * extension takes the closing quote away a moment after the key, hence 200.
+ */
+async function settled(document: vscode.TextDocument, from: number, quietMs = 200): Promise<void> {
+    await waitFor(() => document.version !== from, 1000);
     let last = document.version;
-    for (let quiet = 0; quiet < 200; quiet += 20) {
+    for (let quiet = 0; quiet < quietMs; quiet += 20) {
         await sleep(20);
         if (document.version !== last) { last = document.version; quiet = 0; }
     }
@@ -72,39 +72,51 @@ const KEYS: Record<string, string> = {
     BS: 'deleteLeft', LEFT: 'cursorLeft', RIGHT: 'cursorRight', END: 'cursorEnd', UNDO: 'undo',
 };
 
+/** The keys that move the caret and leave the text alone. */
+const CARET_KEYS = ['LEFT', 'RIGHT', 'END'];
+
 /**
  * Opens `marked` as `language`, presses `keys` — a character is typed, a name in
  * KEYS runs that command — and returns the text with the carets marked. With
  * `select`, the first two carets become one selection (anchor, active).
  */
 async function typeInto(
-    language: string, marked: string, keys: string[], select = false,
+    language: string, marked: string, keys: string[], select = false, tokenizeMs = 100,
 ): Promise<string> {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     const { text, carets } = parseCarets(marked);
     const doc = await vscode.workspace.openTextDocument({ language, content: text });
     const editor = await vscode.window.showTextDocument(doc);
-    // The zone is read from the grammar, and a just-opened document has not
-    // been tokenized yet.
-    await sleep(500);
+    await sleep(tokenizeMs); // the zone is read from the tokens, worked out just after opening
 
     editor.selections = select
         ? [new vscode.Selection(carets[0], carets[1])]
         : carets.map(c => new vscode.Selection(c, c));
 
-    for (const key of keys) {
+    for (const [i, key] of keys.entries()) {
         const from = doc.version;
+        const caret = editor.selection.active;
         if (KEYS[key]) { await vscode.commands.executeCommand(KEYS[key]); }
         else { await typeText(key); }
-        await settled(doc, from);
+        if (CARET_KEYS.includes(key)) {
+            await waitFor(() => !editor.selection.active.isEqual(caret), 1000);
+        } else {
+            // Only an ASP page has an extension that may still edit it.
+            await settled(doc, from, language === 'asp' && i === keys.length - 1 ? 200 : 60);
+        }
     }
     return markCarets(editor);
 }
 
 /** Types into an ASP page and into the same text as .html; both must agree. */
 async function assertMatchesHtml(marked: string, keys: string[] = ["'"], select = false): Promise<string> {
-    const asp  = await typeInto('asp',  marked, keys, select);
-    const html = await typeInto('html', marked, keys, select);
+    let asp  = await typeInto('asp',  marked, keys, select);
+    let html = await typeInto('html', marked, keys, select);
+    if (asp !== html) {
+        // A busy machine may not have tokenized one of them in time: once more, with time to spare.
+        asp  = await typeInto('asp',  marked, keys, select, 500);
+        html = await typeInto('html', marked, keys, select, 500);
+    }
     assert.strictEqual(asp, html, `an ASP page should behave like .html for ${JSON.stringify(marked)} + ${keys.join(' ')}`);
     return asp;
 }
@@ -118,7 +130,15 @@ suite('Single-quote auto-closing follows the zone under the caret (integration)'
             const doc = await vscode.workspace.openTextDocument({ language, content: '' });
             await vscode.window.showTextDocument(doc);
         }
-        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        // The zone is read from the grammars, which load with the first page
+        // that needs them: wait until each zone closes a quote in both languages.
+        for (const language of ['asp', 'html']) {
+            for (const page of ['<style>\n.a { content: |; }\n</style>', '<script>\nvar s = |;\n</script>']) {
+                const closed = page.replace('|', "'|'");
+                assert.ok(await waitFor(async () => await typeInto(language, page, ["'"]) === closed, 15000),
+                    `no quote was closed in ${language}: ${page}`);
+            }
+        }
     });
 
     // ── Markup: when a quote is closed ──────────────────────────────────────
@@ -273,7 +293,7 @@ suite('Single-quote auto-closing follows the zone under the caret (integration)'
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
         const doc = await vscode.workspace.openTextDocument({ language: 'asp', content: '<% sql = "a = " %>' });
         const editor = await vscode.window.showTextDocument(doc);
-        await sleep(500);
+        await sleep(50);
         // Inserted at the caret as one edit, the caret ending after it — the way
         // a paste lands.
         editor.selection = new vscode.Selection(0, 14, 0, 14);
@@ -287,7 +307,7 @@ suite('Single-quote auto-closing follows the zone under the caret (integration)'
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
         const doc = await vscode.workspace.openTextDocument({ language: 'asp', content: '<%\n  x = 1 \n%>' });
         const editor = await vscode.window.showTextDocument(doc);
-        await sleep(500);
+        await sleep(50);
         editor.selection = new vscode.Selection(1, 8, 1, 8);
         const from = doc.version;
         for (const ch of "' note") {

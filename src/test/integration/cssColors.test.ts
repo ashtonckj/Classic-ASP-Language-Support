@@ -6,10 +6,6 @@ import * as vscode from 'vscode';
 // registered for this language and that VS Code accepts its ranges — a swatch
 // whose range VS Code rejects simply never appears, with no error anywhere.
 
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 const PAGE = [
     '<%@ Language="VBScript" %>',
     '<html>',
@@ -29,7 +25,6 @@ async function open(content = PAGE): Promise<vscode.TextDocument> {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     const doc = await vscode.workspace.openTextDocument({ language: 'asp', content });
     await vscode.window.showTextDocument(doc);
-    await sleep(400);
     return doc;
 }
 

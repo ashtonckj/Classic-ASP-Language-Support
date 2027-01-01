@@ -323,22 +323,10 @@ describe('formatCompleteAspFile — expanding an inline block adds no blank line
 
     // Found by sweeping a corpus rather than by one report — 10 of 18 inline
     // block shapes were affected, so the property is worth asserting broadly.
-    it('adds no blank line for any inline block shape', async () => {
-        const shapes = [
-            '<% If a Then %>yes<% End If %>\n',
-            '<p><% If a Then %>yes<% End If %></p>\n',
-            '<div><% For i = 1 To 3 %>x<% Next %></div>\n',
-            '<% Do While x %>y<% Loop %>\n',
-            '<span>a<% If b Then %>c<% End If %></span>\n',
-            '<p>before</p>\n<% Select Case x %><% Case 1 %>one<% End Select %>\n<p>after</p>\n',
-        ];
-        for (const shape of shapes) {
-            const out = await formatCompleteAspFile(shape);
-            assert.ok(
-                !/\n[ \t]*\n/.test(out),
-                `a blank line was inserted for ${JSON.stringify(shape)}:\n${JSON.stringify(out)}`,
-            );
-        }
+    // The other shapes are swept in formatterSweep.test.ts, which has nothing between elements.
+    it('adds no blank line for a Select Case between two paragraphs', async () => {
+        const out = await formatCompleteAspFile('<p>before</p>\n<% Select Case x %><% Case 1 %>one<% End Select %>\n<p>after</p>\n');
+        assert.ok(!/\n[ \t]*\n/.test(out), `a blank line was inserted:\n${JSON.stringify(out)}`);
     });
 });
 
@@ -380,22 +368,7 @@ describe('formatCompleteAspFile — a block nested in HTML settles in one pass',
         await settlesInOnePass('<html><body><form><input type=checkbox name=c <%if c then response.write "checked"%>></form></body></html>\n');
     });
 
-    it('settles for every kind of enclosing element', async () => {
-        for (const source of [
-            '<table><tr><td><% If a Then %>y<% End If %></td></tr></table>\n',
-            '<div><% If a Then %>y<% End If %></div>\n',
-            '<p><% If a Then %>y<% End If %></p>\n',
-            '<span>a<% If b Then %>c<% End If %></span>\n',
-            '<ul><li><% For i = 1 To 3 %>x<% Next %></li></ul>\n',
-        ]) {
-            await settlesInOnePass(source);
-        }
-    });
-
-    it('settles for an empty block', async () => {
-        await settlesInOnePass('<p><% %></p>\n');
-    });
-
+    // Every kind of block in every kind of element is swept in formatterSweep.test.ts.
     it('settles a block nested several elements deep', async () => {
         const out = await settlesInOnePass(
             '<div><table><tr><td><div><% If a Then %>deep<% End If %></div></td></tr></table></div>\n');

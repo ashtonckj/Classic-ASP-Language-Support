@@ -148,16 +148,11 @@ describe('COM types — coverage a Classic ASP page expects', () => {
         ['cdonts.newmail',             'BodyFormat'],
     ];
 
-    for (const [progId, member] of MUST_EXIST) {
-        it(`knows ${progId}.${member}`, () => {
-            const typeDef = COM_TYPE_MAP[progId];
-            assert.ok(typeDef, `${progId} has no definition`);
-            assert.ok(
-                typeDef.members.some(m => m.name === member),
-                `${progId}.${member} is missing`,
-            );
-        });
-    }
+    it('knows every member a page commonly uses', () => {
+        const missing = MUST_EXIST.filter(([progId, member]) =>
+            !COM_TYPE_MAP[progId]?.members.some(m => m.name === member));
+        assert.deepStrictEqual(missing, []);
+    });
 });
 
 describe('ProgID normalisation', () => {
@@ -178,13 +173,10 @@ describe('ProgID normalisation', () => {
         ['SCRIPTING.FILESYSTEMOBJECT',          'scripting.filesystemobject'],
     ];
 
-    for (const [written, expected] of CASES) {
-        it(`resolves ${written.trim()}`, () => {
-            const normalized = normalizeProgId(written);
-            assert.strictEqual(normalized, expected);
-            assert.ok(COM_TYPE_MAP[normalized], `${normalized} has no definition`);
-        });
-    }
+    it('resolves versions, aliases, letter case and stray blanks to a type that exists', () => {
+        assert.deepStrictEqual(CASES.map(([written]) => [written, normalizeProgId(written)]), CASES);
+        assert.deepStrictEqual(CASES.filter(([, type]) => !COM_TYPE_MAP[type]), []);
+    });
 
     it('keeps a non-numeric last component', () => {
         // The version suffix is always numeric, so the rule cannot be "drop the

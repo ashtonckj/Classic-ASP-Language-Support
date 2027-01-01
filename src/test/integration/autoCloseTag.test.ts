@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { typeText } from './_typing';
+import { sleep } from './_wait';
 
 // Close what the test opened. Each test here opens a document and never closed
 // it, so across a full run the editors accumulated -- by the time the later
@@ -16,10 +17,6 @@ teardown(async () => {
 // the auto-close handler sees a genuine multi-cursor content change. The unit
 // tests cover the position arithmetic; only a live editor proves the handler
 // wires it up correctly and that the cursors survive.
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 async function openAsp(content: string): Promise<vscode.TextEditor> {
     const doc = await vscode.workspace.openTextDocument({ language: 'asp', content });

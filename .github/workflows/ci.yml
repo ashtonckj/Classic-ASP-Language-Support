@@ -53,4 +53,4 @@ jobs:
 
             # Downloads VS Code stable into .vscode-test/ and runs the suite in it.
             - name: Integration tests
-              run: npx vscode-test
+              run: node scripts/run-integration.mjs

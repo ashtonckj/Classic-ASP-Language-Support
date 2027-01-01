@@ -3,14 +3,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { sleep } from './_wait';
 
 // Renaming or moving an include in VS Code left every #include that named it
 // pointing at nothing. As for imports when a JavaScript file moves, VS Code now
 // asks whether to update them.
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 suite('Moving an include offers to update the #include paths (integration)', () => {
 

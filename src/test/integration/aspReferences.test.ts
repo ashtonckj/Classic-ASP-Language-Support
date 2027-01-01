@@ -8,10 +8,6 @@ import * as vscode from 'vscode';
 // Shift+F12 on a VBScript name found nothing either: there was no reference
 // provider, only the JavaScript one. It now finds what rename would change.
 
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 const PAGE = [
     '<%',
     'Dim total',
@@ -29,7 +25,6 @@ async function openPage(): Promise<vscode.TextDocument> {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     const doc = await vscode.workspace.openTextDocument({ language: 'asp', content: PAGE });
     await vscode.window.showTextDocument(doc);
-    await sleep(300);
     return doc;
 }
 

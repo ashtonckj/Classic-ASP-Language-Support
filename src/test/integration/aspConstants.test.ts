@@ -9,15 +9,10 @@ import * as vscode from 'vscode';
 // They are their own kind of thing: not functions, so no call parentheses, and
 // not keywords either, since a page writes one as an ordinary value.
 
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 async function completionsAtEndOf(content: string, line: number): Promise<vscode.CompletionItem[]> {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     const doc = await vscode.workspace.openTextDocument({ language: 'asp', content });
     const editor = await vscode.window.showTextDocument(doc);
-    await sleep(500);
     const position = new vscode.Position(line, editor.document.lineAt(line).text.length);
     const list = await vscode.commands.executeCommand<vscode.CompletionList>(
         'vscode.executeCompletionItemProvider', doc.uri, position,
@@ -74,7 +69,6 @@ suite('Hover explains built-in constants and intrinsic objects (integration)', (
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
         const doc = await vscode.workspace.openTextDocument({ language: 'asp', content });
         await vscode.window.showTextDocument(doc);
-        await sleep(300);
         const character = doc.lineAt(line).text.indexOf(word) + 1;
         const hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
             'vscode.executeHoverProvider', doc.uri, new vscode.Position(line, character),
@@ -117,7 +111,6 @@ suite('Built-in functions show parameter hints and docs (integration)', () => {
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
         const doc = await vscode.workspace.openTextDocument({ language: 'asp', content });
         const editor = await vscode.window.showTextDocument(doc);
-        await sleep(300);
         const position = new vscode.Position(line, editor.document.lineAt(line).text.length);
         return vscode.commands.executeCommand<vscode.SignatureHelp>(
             'vscode.executeSignatureHelpProvider', doc.uri, position,

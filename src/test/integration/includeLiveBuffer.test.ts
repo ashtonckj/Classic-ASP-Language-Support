@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { sleep } from './_wait';
 
 // Include files are parsed by a worker thread, which has no vscode API and so
 // can only read what is on disk. Left at that, an unsaved edit to an include was
@@ -13,10 +14,6 @@ import * as path from 'path';
 //
 // This drives the real completion provider, so it covers the whole path —
 // buffer collection, worker round trip, cache staleness on the next keystroke.
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 const dir     = vscode.Uri.file(os.tmpdir());
 const LIB_NAME = `asp-live-lib-${process.pid}.asp`;
@@ -164,7 +161,6 @@ suite("A new page does not inherit a closed page's symbols (integration)", () =>
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
         const doc = await vscode.workspace.openTextDocument({ language: 'asp', content });
         const editor = await vscode.window.showTextDocument(doc);
-        await sleep(300);
         const position = new vscode.Position(line, editor.document.lineAt(line).text.length);
         const list = await vscode.commands.executeCommand<vscode.CompletionList>(
             'vscode.executeCompletionItemProvider', doc.uri, position,

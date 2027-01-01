@@ -1,12 +1,9 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
+import { sleep } from './_wait';
 
 // The SQL warnings were never cleared when a page closed, so they stayed in the
 // Problems panel for a page that was no longer open.
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 async function waitFor(check: () => boolean, timeoutMs = 8000): Promise<boolean> {
     const started = Date.now();

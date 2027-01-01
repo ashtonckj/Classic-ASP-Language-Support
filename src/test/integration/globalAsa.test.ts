@@ -3,10 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
+import { waitFor } from './_wait';
 
 // A typical global.asa: objects declared with tags, and the event Subs in a
 // server-side VBScript <script> block — no <% %> anywhere.
@@ -58,9 +55,14 @@ suite('global.asa (integration)', () => {
     });
 
     test('raises no warning or error of this extension', async () => {
-        // The structure warnings and the checks run a moment after the page opens.
-        await sleep(3000);
-        const ours = vscode.languages.getDiagnostics(doc.uri).filter(d => String(d.source).startsWith('Classic ASP'));
+        const problems = (uri: vscode.Uri) =>
+            vscode.languages.getDiagnostics(uri).filter(d => String(d.source).startsWith('Classic ASP'));
+        // The checks run a moment after a page opens. A page with a mistake,
+        // opened after this one, is checked after it: once its warning shows,
+        // this page has been checked too.
+        const broken = await vscode.workspace.openTextDocument({ language: 'asp', content: '<%\nDim a, a\n%>\n' });
+        assert.ok(await waitFor(() => problems(broken.uri).length > 0, 10000), 'the checks never ran');
+        const ours = problems(doc.uri);
         assert.deepStrictEqual(ours.map(d => `${d.range.start.line}: ${d.message}`), []);
     });
 

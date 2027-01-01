@@ -23,12 +23,10 @@ describe('looksLikeAbbreviation — intrinsic ASP objects are never abbreviation
 
     // Every object the runtime puts in scope, checked through its own first
     // member, so adding an object to ASP_OBJECTS extends this automatically.
-    for (const object of ASP_OBJECTS) {
-        const member = object.members[0].name;
-        it(`leaves ${object.name}.${member} alone`, () => {
-            assert.strictEqual(looksLikeAbbreviation(`${object.name}.${member}`), false);
-        });
-    }
+    it('leaves a member of every object alone', () => {
+        const members = ASP_OBJECTS.map(object => `${object.name}.${object.members[0].name}`);
+        assert.deepStrictEqual(members.filter(looksLikeAbbreviation), []);
+    });
 
     it('is case-insensitive, as VBScript is', () => {
         assert.strictEqual(looksLikeAbbreviation('response.charset'), false);
@@ -57,27 +55,21 @@ describe('looksLikeAbbreviation — real abbreviations still expand', () => {
         'div+p',
     ];
 
-    for (const token of abbreviations) {
-        it(`expands ${token}`, () => {
-            assert.strictEqual(looksLikeAbbreviation(token), true);
-        });
-    }
+    it('expands every kind of marker', () => {
+        assert.deepStrictEqual(abbreviations.filter(looksLikeAbbreviation), abbreviations);
+    });
 });
 
 describe('looksLikeAbbreviation — prose is left alone', () => {
-    for (const token of ['Total', 'Done.', '', 'x', '<div>']) {
-        it(`leaves ${JSON.stringify(token)} alone`, () => {
-            assert.strictEqual(looksLikeAbbreviation(token), false);
-        });
-    }
+    it('leaves words, punctuation and tags alone', () => {
+        assert.deepStrictEqual(['Total', 'Done.', '', 'x', '<div>'].filter(looksLikeAbbreviation), []);
+    });
 
     // A caveat rather than a triumph, pinned so the limit is on record: a
     // variable of your own named like a tag is indistinguishable from an
     // abbreviation by shape alone. Inside <% %> the zone check covers it; the
     // exposure is only the mis-zoned case described at the top of this file.
-    for (const token of ['p.Value', 'rs.Fields']) {
-        it(`cannot tell ${token} from an abbreviation`, () => {
-            assert.strictEqual(looksLikeAbbreviation(token), true);
-        });
-    }
+    it('cannot tell a member of a page variable from an abbreviation', () => {
+        assert.ok(looksLikeAbbreviation('p.Value') && looksLikeAbbreviation('rs.Fields'));
+    });
 });

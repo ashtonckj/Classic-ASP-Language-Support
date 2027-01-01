@@ -1,9 +1,6 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
-
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
+import { sleep } from './_wait';
 
 async function waitFor(check: () => boolean, timeoutMs = 6000): Promise<boolean> {
     const started = Date.now();

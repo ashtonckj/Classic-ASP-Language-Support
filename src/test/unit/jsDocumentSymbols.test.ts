@@ -42,17 +42,14 @@ describe('JS document symbols survive a half-typed declaration', () => {
         'async function(',
     ];
 
-    for (const script of HALF_TYPED) {
-        it(`does not throw for ${JSON.stringify(script)}`, () => {
-            assert.doesNotThrow(() => symbolsFor(script));
-        });
-    }
-
-    it('reports nothing at all for a nameless function', () => {
-        assert.deepStrictEqual(names('function('), []);
+    it('never throws', () => {
+        for (const script of HALF_TYPED) {
+            assert.doesNotThrow(() => symbolsFor(script), JSON.stringify(script));
+        }
     });
 
-    it('reports nothing for a nameless class', () => {
+    it('reports nothing for a nameless function or class', () => {
+        assert.deepStrictEqual(names('function('), []);
         assert.deepStrictEqual(names('class {'), []);
     });
 });
